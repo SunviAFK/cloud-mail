@@ -686,9 +686,9 @@ deliveries = brevoKey ? this.sendBrevo(c, context) : this.sendResend(c, context)
 			accountId, userId, name, subject, text, html, sendEmail, receiveEmail,
 			ccEmail = [], bccEmail = [],
 			providerId, messageId, sendType, useCloudflareEmail,
-			roleRow, r2Domain, attachments
+			roleRow, r2Domain, attachments = []
 		} = params;
-		const imageDataList = params.imageDataList.map(item => ({
+		const imageDataList = (params.imageDataList || []).map(item => ({
 			...item, contentId: `<${item.contentId.replace(/^<|>$/g, '')}>`
 		}));
 		const emailData = {
