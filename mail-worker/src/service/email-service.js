@@ -498,11 +498,11 @@ const emailService = {
 		}
 
 		const domain = emailUtils.getDomain(accountRow.email);
-		const resendToken = resendTokens[domain];
+		const resendToken = resendTokens[domain]; const brevoKey = c.env.brevo_api_key;
 		const useCloudflareEmail = !!c.env.email;
 
 		//如果接收方存在站外邮箱，又没有发信服务
-		if (!useCloudflareEmail && !resendToken && !allInternal) {
+		if (!useCloudflareEmail && !resendToken && !brevoKey && !allInternal) {
 			throw new BizError(t('noSendProvider'));
 		}
 
@@ -556,7 +556,7 @@ const emailService = {
 
 		// sendParams 用于渠道请求，saveParams 保留保存记录所需的账号、权限和附件数据。
 		const context = {
-			separate, allInternal, useCloudflareEmail, resendToken, sendParams,
+			separate, allInternal, useCloudflareEmail, resendToken, brevoKey, sendParams,
 			saveParams: {
 				accountId, userId, name, subject, text, html,
 				sendEmail: accountRow.email,
@@ -574,7 +574,7 @@ const emailService = {
 		} else if (useCloudflareEmail) {
 			deliveries = this.sendCloudflare(c, context);
 		} else {
-			deliveries = this.sendResend(c, context);
+			deliveries = brevoKey ? this.sendBrevo(c, context) : this.sendResend(c, context);
 		}
 
 		const emailResults = [];
@@ -643,7 +643,7 @@ const emailService = {
 	},
 
 	// Resend 分开发送一次最多提交 100 封独立邮件，普通发送仍调用单封接口。
-	async *sendResend(c, { separate, resendToken, sendParams, saveParams }) {
+	async *sendResend(c, { separate, resendToken, brevoKey, sendParams, saveParams }) {
 		if (separate && sendParams.receiveEmail.length > 100) {
 			throw new BizError(t('resendRecipientLimit'));
 		}
@@ -654,8 +654,8 @@ const emailService = {
 		let result;
 		try {
 			result = separate
-				? await this.sendBatchByResend(resendToken, sendParams)
-				: await this.sendByResend(resendToken, sendParams);
+				? await this.sendBatchByResend(resendToken, brevoKey, sendParams)
+				: await this.sendByResend(resendToken, brevoKey, sendParams);
 		} catch (error) {
 			if (!separate) throw error;
 			yield { error: { message: error.message } };
@@ -804,7 +804,7 @@ const emailService = {
 		};
 	},
 
-	async sendByResend(resendToken, params) {
+	async *sendBrevo(c, context) { const { groups, brevoKey, sendParams } = context; for (const group of groups) { const params = { ...sendParams, receiveEmail: group.receiveEmail, ccEmail: group.ccEmail, bccEmail: group.bccEmail }; try { const result = await this.sendByBrevo(brevoKey, params); yield { group, result }; } catch (e) { yield { group, error: e }; } } }, async sendByBrevo(brevoKey, params) { const atts = await this.toResendAttachments(params.attachments); const body = { sender: { name: params.name, email: params.accountEmail }, to: params.receiveEmail.map(email => ({ email })), subject: params.subject, textContent: params.text || undefined, htmlContent: params.html || undefined }; if (params.ccEmail.length) body.cc = params.ccEmail.map(email => ({ email })); if (params.bccEmail.length) body.bcc = params.bccEmail.map(email => ({ email })); if (atts.length) body.attachment = atts.map(a => ({ name: a.filename || a.name || 'attachment', content: a.content })); if (params.sendType === 'reply' && params.messageId) body.headers = { 'in-reply-to': params.messageId, references: params.messageId }; const res = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': brevoKey, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body) }); const data = await res.json().catch(() => ({})); if (!res.ok) throw new BizError(data.message || ('Brevo send failed: ' + res.status)); return { data: { id: data.messageId } }; }, async sendByResend(resendToken, params) {
 		const resend = new Resend(resendToken);
 
 		const sendForm = {
