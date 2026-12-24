@@ -698,8 +698,8 @@ deliveries = brevoKey ? this.sendBrevo(c, context) : this.sendResend(c, context)
 			type: emailConst.type.SEND,
 			resendEmailId: providerId,
 			recipient: JSON.stringify(receiveEmail.map(address => ({ address, name: '' }))),
-			cc: JSON.stringify(ccEmail.map(address => ({ address, name: '' }))),
-			bcc: JSON.stringify(bccEmail.map(address => ({ address, name: '' })))
+			cc: JSON.stringify((ccEmail || []).map(address => ({ address, name: '' }))),
+			bcc: JSON.stringify(b(ccEmail || []).map(address => ({ address, name: '' })))
 		};
 		if (sendType === 'reply') {
 			emailData.inReplyTo = messageId;
