@@ -587,7 +587,7 @@ deliveries = brevoKey ? this.sendBrevo(c, context) : this.sendResend(c, context)
 				break;
 			}
 
-			emailResults.push(...delivery.emails);
+			emailResults.push(...(delivery.emails || []));
 		}
 
 		if (!separate) {
@@ -804,7 +804,7 @@ deliveries = brevoKey ? this.sendBrevo(c, context) : this.sendResend(c, context)
 		};
 	},
 
-async *sendBrevo(c, context) { const { brevoKey, sendParams, saveParams } = context; const result = await this.sendByBrevo(brevoKey, sendParams); if (result.error) { throw new Error(result.error.message || 'Brevo send failed'); } yield await this.saveSentEmail(c, saveParams, result.data.id); }, async sendByBrevo(brevoKey, params) { const toList = list => [...(list || [])].map(email => ({ email })); const body = { sender: { name: params.name, email: params.accountEmail }, to: toList(params.receiveEmail), subject: params.subject, textContent: params.text, htmlContent: params.html }; if (params.ccEmail && params.ccEmail.length) body.cc = toList(params.ccEmail); if (params.bccEmail && params.bccEmail.length) body.bcc = toList(params.bccEmail); if (params.sendType === 'reply' && params.messageId) body.headers = { 'in-reply-to': params.messageId, references: params.messageId }; const res = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': brevoKey, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) }); const data = await res.json().catch(() => ({})); if (!res.ok) return { error: { message: data.message || ('Brevo HTTP ' + res.status) } }; return { data: { id: data.messageId } }; }, async sendByResend(resendToken, params) {
+async *sendBrevo(c, context) { const { brevoKey, sendParams, saveParams } = context; const result = await this.sendByBrevo(brevoKey, sendParams); if (result.error) { throw new Error(result.error.message || 'Brevo send failed'); } yield { emails: [await this.saveSentEmail(c, saveParams, result.data.id)] }; }, async sendByBrevo(brevoKey, params) { const toList = list => [...(list || [])].map(email => ({ email })); const body = { sender: { name: params.name, email: params.accountEmail }, to: toList(params.receiveEmail), subject: params.subject, textContent: params.text, htmlContent: params.html }; if (params.ccEmail && params.ccEmail.length) body.cc = toList(params.ccEmail); if (params.bccEmail && params.bccEmail.length) body.bcc = toList(params.bccEmail); if (params.sendType === 'reply' && params.messageId) body.headers = { 'in-reply-to': params.messageId, references: params.messageId }; const res = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': brevoKey, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) }); const data = await res.json().catch(() => ({})); if (!res.ok) return { error: { message: data.message || ('Brevo HTTP ' + res.status) } }; return { data: { id: data.messageId } }; }, async sendByResend(resendToken, params) {
 		const resend = new Resend(resendToken);
 
 		const sendForm = {
