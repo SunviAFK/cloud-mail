@@ -9,7 +9,7 @@ const i18n = createI18n({
         en
     },
 });
-
+ 
 export default i18n;
 
 
