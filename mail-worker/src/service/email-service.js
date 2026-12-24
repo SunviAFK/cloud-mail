@@ -609,7 +609,7 @@ deliveries = brevoKey ? this.sendBrevo(c, context) : this.sendResend(c, context)
 	// 站内发送：普通发送共用一条发件记录，分开发送则每人一条，再写入站内收件箱。
 	async *sendInternal(c, { separate, sendParams, saveParams }) {
 		const recipientGroups = separate
-			? sendParams.(receiveEmail || []).map(address => [address])
+			? sendParams.receiveEmail.map(address => [address])
 			: [sendParams.receiveEmail];
 		for (const receiveEmail of recipientGroups) {
 			const emailResult = await this.saveSentEmail(c, { ...saveParams, receiveEmail });
@@ -623,7 +623,7 @@ deliveries = brevoKey ? this.sendBrevo(c, context) : this.sendResend(c, context)
 	// CF 发送：普通发送一次提交所有收件人，分开发送逐人调用并保存结果。
 	async *sendCloudflare(c, { separate, sendParams, saveParams }) {
 		const recipientGroups = separate
-			? sendParams.(receiveEmail || []).map(address => [address])
+			? sendParams.receiveEmail.map(address => [address])
 			: [sendParams.receiveEmail];
 		for (const receiveEmail of recipientGroups) {
 			let result;
@@ -667,7 +667,7 @@ deliveries = brevoKey ? this.sendBrevo(c, context) : this.sendResend(c, context)
 		}
 		// 严格校验模式下，批量返回的邮件 ID 按提交顺序对应各收件人。
 		const items = separate
-			? sendParams.(receiveEmail || []).map((address, index) => ({
+			? sendParams.receiveEmail.map((address, index) => ({
 				receiveEmail: [address], id: result.data.data[index].id
 			}))
 			: [{ receiveEmail: sendParams.receiveEmail, id: result.data?.id }];
@@ -705,7 +705,7 @@ deliveries = brevoKey ? this.sendBrevo(c, context) : this.sendResend(c, context)
 			emailData.inReplyTo = messageId;
 			emailData.relation = messageId;
 		}
-		const deliveredCount = receiveEmail.length + ccEmail.length + bccEmail.length;
+		const deliveredCount = (receiveEmail || []).length + ccEmail.length + bccEmail.length;
 		if (roleRow.sendCount && roleRow.sendType !== 'internal') {
 			await userService.incrUserSendCount(c, deliveredCount, userId);
 		}
@@ -752,7 +752,7 @@ deliveries = brevoKey ? this.sendBrevo(c, context) : this.sendResend(c, context)
 				'references': params.messageId
 			};
 		}
-		return resend.batch.send(params.(receiveEmail || []).map(address => ({
+		return resend.batch.send(params.receiveEmail.map(address => ({
 			...sendForm,
 			to: [address],
 			...(params.ccEmail.length > 0 ? { cc: params.ccEmail } : {}),
